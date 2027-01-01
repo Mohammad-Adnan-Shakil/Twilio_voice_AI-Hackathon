@@ -259,5 +259,5 @@ Generated from `script.py` by `python script.py`. Edit that file, not this one.
 
 **sms**
 
-- EN: {name}, your eye check is booked: {slot}. {hospital}, {hospital_address}. Bring: camp slip, ID card, list of your medicines. Come with someone if you can. - {camp} eye camp
+- EN: {name}, your eye check is booked: {slot}, at {hospital}, {hospital_address}. Bring: camp slip, ID card, list of your medicines. Come with someone if you can. - {camp} eye camp
 - HI: {name} जी, आपकी आँखों की जाँच का समय: {slot}। {hospital}, {hospital_address}। साथ लाएँ: कैंप की पर्ची, पहचान पत्र, अपनी दवाओं की सूची। हो सके तो किसी को साथ लाएँ। - {camp} आँख कैंप

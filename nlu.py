@@ -12,7 +12,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from engine import INTENTS, Understanding
+from engine import INTENTS, Understanding, language_switch
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -54,8 +54,12 @@ village: only if they name their own village. Write it in Latin letters.
 slot_choice: 1 or 2 when they pick one of the offered times, by order, day, date or time of day.
   Otherwise null. If both fit, null.
 callback_time: a short English phrase if they say when to call back, else null.
-switch_to: "hi" or "en" if they ask for that language, or speak a full sentence in the one the
-  call is not using. Short words such as "haan", "ji", "okay" are not a switch. Else null."""
+spoken_language: the language of the WORDS, whatever alphabet they are written in.
+  "hi" for Hindi, including Hindi in Latin letters: "mera beta decide karega" is hi.
+  "en" for English. "mixed" if truly half and half. "unknown" for names, numbers or noise.
+  Names of people and places do not count.
+asked_for_language: "hi" or "en" only if they ask to talk in that language, such as
+  "Hindi mein boliye" or "English please". Otherwise null."""
 
 
 class Labels(BaseModel):
@@ -64,7 +68,8 @@ class Labels(BaseModel):
     village: Optional[str] = None
     slot_choice: Optional[int] = None
     callback_time: Optional[str] = None
-    switch_to: Optional[Literal["en", "hi"]] = None
+    spoken_language: Literal["hi", "en", "mixed", "unknown"] = "unknown"
+    asked_for_language: Optional[Literal["en", "hi"]] = None
 
 
 class NLUError(Exception):
@@ -111,4 +116,9 @@ def understand(call, last_agent_text, utterance):
         raise
     except Exception as e:
         raise NLUError(f"{type(e).__name__}: {str(e)[:300]}") from e
-    return Understanding(**labels.model_dump()), round((time.perf_counter() - started) * 1000)
+    ms = round((time.perf_counter() - started) * 1000)
+    switch_to = language_switch(call.lang, labels.spoken_language, labels.asked_for_language, utterance)
+    return Understanding(
+        intents=labels.intents, birth_year=labels.birth_year, village=labels.village,
+        slot_choice=labels.slot_choice, callback_time=labels.callback_time,
+        switch_to=switch_to), ms

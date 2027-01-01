@@ -35,6 +35,19 @@ class Understanding:
     switch_to: Optional[str] = None        # "en" or "hi"
 
 
+def language_switch(call_lang, spoken, asked, utterance):
+    """Which language to switch to, or None. Decided in code, not by the LLM.
+
+    Switch when the patient asks, or speaks a real sentence (4+ words) in the other language.
+    Short or mixed replies never switch: Hindi speakers say "okay", "yes", "time" all the time.
+    """
+    if asked in ("en", "hi"):
+        return asked if asked != call_lang else None
+    if spoken in ("en", "hi") and spoken != call_lang and len(utterance.split()) >= 4:
+        return spoken
+    return None
+
+
 @dataclass
 class Reply:
     text: str

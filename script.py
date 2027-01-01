@@ -229,7 +229,7 @@ LINES = {
 
     # ---------- SMS (no mention of diabetes or a result: others may read the phone) ----------
     "sms": {
-        "en": "{name}, your eye check is booked: {slot}. {hospital}, {hospital_address}. Bring: camp slip, ID card, list of your medicines. Come with someone if you can. - {camp} eye camp",
+        "en": "{name}, your eye check is booked: {slot}, at {hospital}, {hospital_address}. Bring: camp slip, ID card, list of your medicines. Come with someone if you can. - {camp} eye camp",
         "hi": "{name} जी, आपकी आँखों की जाँच का समय: {slot}। {hospital}, {hospital_address}। साथ लाएँ: कैंप की पर्ची, पहचान पत्र, अपनी दवाओं की सूची। हो सके तो किसी को साथ लाएँ। - {camp} आँख कैंप",
     },
 }

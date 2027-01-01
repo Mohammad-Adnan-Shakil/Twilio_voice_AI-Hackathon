@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 
 from data import PATIENTS, say_slot
-from engine import ANSWERABLE, CONCERNS, DONE, INTENTS, QUESTION, Call, Understanding
+from engine import ANSWERABLE, CONCERNS, DONE, INTENTS, QUESTION, Call, Understanding, language_switch
 from script import LINES
 
 TODAY = date(2027, 1, 4)
@@ -144,6 +144,23 @@ def test_language_switch_repeats_last_line_in_new_language():
     c = verified()
     r = c.handle(U(switch_to="hi"))
     assert r.lang == "hi" and r.line_ids == ["explain_first", "q_book"]
+
+
+@pytest.mark.parametrize("call_lang,spoken,asked,said,expected", [
+    # the real Hindi call from 1 Jan that kept flipping to English
+    ("hi", "hi", None, "mera gaon nandagudi hai", None),
+    ("hi", "hi", None, "mujhe toh saaf dikhta hai", None),
+    ("hi", "hi", None, "mera beta decide karega", None),
+    ("hi", "en", None, "okay yes", None),
+    ("hi", "mixed", None, "haan okay book kar do please", None),
+    ("en", "unknown", None, "1964", None),
+    ("en", "hi", None, "mujhe samajh nahi aa raha", "hi"),
+    ("hi", "en", None, "I do not understand this", "en"),
+    ("en", "en", "hi", "Hindi please", "hi"),
+    ("hi", "hi", "hi", "Hindi mein boliye", None),
+])
+def test_language_switch_rule(call_lang, spoken, asked, said, expected):
+    assert language_switch(call_lang, spoken, asked, said) == expected
 
 
 def test_three_misses_escalate():
