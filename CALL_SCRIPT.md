@@ -52,6 +52,11 @@ Generated from `script.py` by `python script.py`. Edit that file, not this one.
 - EN: Thank you, {name}. The photo taken of your eye at the camp was marked for a check by an eye specialist. It may be a change that diabetes can cause. This was a screening, not a diagnosis, so only the doctor can tell you more.
 - HI: धन्यवाद, {name} जी। कैंप में ली गई आपकी आँख की फ़ोटो को देखकर आँखों के विशेषज्ञ से जाँच कराने की सलाह दी गई है। यह डायबिटीज़ से होने वाला बदलाव हो सकता है। यह सिर्फ़ शुरुआती जाँच थी, बीमारी की पुष्टि नहीं। पक्की बात डॉक्टर ही बता सकते हैं।
 
+**explain_short**
+
+- EN: The important part is this. The photo of your eye from the camp was marked for a check by an eye specialist, and only the doctor can tell you more.
+- HI: ज़रूरी बात यह है कि कैंप में ली गई आपकी आँख की फ़ोटो देखकर विशेषज्ञ से जाँच कराने की सलाह दी गई है। पक्की बात डॉक्टर ही बता सकते हैं।
+
 **explain_recall**
 
 - EN: Thank you, {name}. We spoke a few days ago about having your eye checked by a specialist. I am calling once more in case you would like to go.

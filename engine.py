@@ -73,6 +73,7 @@ class Call:
         self.asked_callback = 0
         self.counts = {}
         self.last_ids = []
+        self.owes_explanation = False
         self.outcome = {"status": None, "next_action": None, "concerns": [],
                         "health_worker_flags": [], "slot": None, "callback_time": None}
 
@@ -89,8 +90,20 @@ class Call:
             slot=say_slot(self.slot, g) if self.slot else "")
 
     def say(self, *ids):
+        if self.owes_explanation and self.state == CONSENT and "q_book_again" in ids:
+            ids = [*ids[:-1], "explain_short", ids[-1]]
+            self.owes_explanation = False
         self.last_ids = list(ids)
         return Reply(" ".join(self.render(i) for i in ids), self.lang, list(ids), self.state == DONE)
+
+    def interrupted(self, heard):
+        """The patient cut in. `heard` is the part of the last reply that was actually spoken.
+
+        Nobody should be asked to book before hearing why, so a cut-off explanation is owed.
+        """
+        first = self.last_ids[0] if self.last_ids else ""
+        if first.startswith("explain_") and len(heard) < 0.7 * len(self.render(first)):
+            self.owes_explanation = True
 
     def finish(self, status, next_action, *ids):
         self.state = DONE

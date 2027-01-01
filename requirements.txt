@@ -1,5 +1,8 @@
+fastapi
 google-genai
 openai
 pydantic
-python-dotenv
 pytest
+python-dotenv
+uvicorn[standard]
+websockets

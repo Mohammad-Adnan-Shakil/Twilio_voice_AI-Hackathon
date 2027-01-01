@@ -104,6 +104,18 @@ def client(provider):
     return _clients[provider]
 
 
+def warm_up():
+    """Opens the connection while the agent says its first line, so turn one is not slower."""
+    provider, _, name = MODEL.partition(":")
+    try:
+        if provider == "gemini":
+            client(provider).models.get(model=name)
+        else:
+            client(provider).models.list()
+    except Exception as e:
+        print(f"[warm-up failed] {type(e).__name__}: {str(e)[:150]}")
+
+
 def strict_schema():
     """Labels as strict JSON Schema: every field required, nothing extra allowed."""
     def clean(node):
