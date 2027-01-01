@@ -206,3 +206,11 @@ def test_random_calls_always_end_and_never_leak():
         assert c.outcome["status"] and c.outcome["next_action"]
         if c.outcome["status"] == "booked":
             assert c.verified and c.outcome["slot"]
+
+
+def test_bench_cases_are_valid():
+    import bench
+    for stage, lang, said, must, must_not, fields, *_ in bench.CASES:
+        bench.setup(stage, lang)
+        assert must | must_not <= set(INTENTS) and not must & must_not, said
+        assert must or must_not or fields, said
