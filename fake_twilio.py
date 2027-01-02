@@ -16,6 +16,8 @@ import time
 
 import websockets
 
+from phone import public_host, sign
+
 # (patient line, words of the agent's reply heard before the patient cuts in; None = all of it)
 SCRIPT = [
     ("yes speaking", None),
@@ -39,7 +41,9 @@ async def main():
     args = ap.parse_args()
     script = iter(SCRIPT)
 
-    async with websockets.connect(args.url) as ws:
+    host = public_host(args.url.split("/")[2])
+    headers = {"X-Twilio-Signature": sign(f"wss://{host}/ws", {})}    # like the real one
+    async with websockets.connect(args.url, additional_headers=headers) as ws:
         async def send(**m):
             await ws.send(json.dumps(m))
 
@@ -96,5 +100,7 @@ if __name__ == "__main__":
         print("\n[you hung up]")
     except OSError:
         print("Cannot reach the server. Start it first in another terminal: python server.py")
+    except websockets.InvalidStatus:
+        print("The server refused the call. Restart it so both terminals use the same .env")
     except websockets.ConnectionClosed:
         print("[server closed the connection] Look at the server terminal for the reason.")

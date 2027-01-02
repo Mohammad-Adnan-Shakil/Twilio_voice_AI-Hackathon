@@ -19,10 +19,15 @@ EARLY_HANG_UP_S = 10
 
 
 class Session:
-    def __init__(self, send, understand, on_finish, silence_s=SILENCE_S, chars_per_s=CHARS_PER_S):
+    def __init__(self, send, understand, on_finish, send_sms=None,
+                 silence_s=SILENCE_S, chars_per_s=CHARS_PER_S):
         self.send = send                # async function(dict)
         self.understand = understand    # blocking function(call, heard, text) -> (Understanding, ms)
         self.on_finish = on_finish      # function(record)
+        self.send_sms = send_sms        # blocking function(number, text) -> status
+        self.number = None
+        self.sms_task = None
+        self.sms_status = None
         self.silence_s = silence_s
         self.chars_per_s = chars_per_s
         self.call = None
@@ -70,6 +75,8 @@ class Session:
             print(f"[rejected] patient={patient!r} lang={lang!r}")
             await self.send({"type": "end"})
             return
+        number = m.get("to") if m.get("direction", "").startswith("outbound") else m.get("from")
+        self.number = number if (number or "").startswith("+") else None    # None for browser calls
         self.patient = patient
         self.started = time.monotonic()
         self.started_at = datetime.now().isoformat(timespec="seconds")
@@ -130,14 +137,18 @@ class Session:
         if self.call is None:
             return
         self.call.hang_up()
-        seconds = round(time.monotonic() - self.started, 1)
+        ended = time.monotonic()
+        if self.sms_task:
+            await asyncio.wait([self.sms_task], timeout=10)
+        seconds = round(ended - self.started, 1)
         status = self.call.outcome["status"]
         self.on_finish({
             "call_sid": self.call_sid, "patient": self.patient, "language": self.call.lang,
             "started_at": self.started_at, "seconds": seconds,
             "early_hang_up": status == "hung_up" and seconds < EARLY_HANG_UP_S,
             "interruptions": self.interruptions, "outcome": self.call.outcome,
-            "sms_text": self.call.sms(), "turns": self.turns})
+            "number_ends": self.number[-4:] if self.number else None,   # never the full number
+            "sms_text": self.call.sms(), "sms_status": self.sms_status, "turns": self.turns})
 
     # ---------- one turn ----------
     async def turn(self, text, received):
@@ -167,6 +178,18 @@ class Session:
         self.turns.append(entry)
         await self.speak(reply)
         entry["server_ms"] = round((time.monotonic() - received) * 1000)
+        if self.call.sms() and self.sms_task is None:
+            self.sms_task = asyncio.create_task(self.text_patient(self.call.sms()))
+
+    async def text_patient(self, text):
+        if not (self.send_sms and self.number):
+            self.sms_status = "not sent: no phone number on this call"
+            return
+        try:
+            self.sms_status = await asyncio.to_thread(self.send_sms, self.number, text)
+        except Exception as e:
+            self.sms_status = f"failed: {type(e).__name__}: {e}"[:200]
+        print(f"[sms] {self.sms_status}")
 
     async def on_silence(self):
         await asyncio.sleep(self.silence_s)

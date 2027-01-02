@@ -1,8 +1,11 @@
 fastapi
 google-genai
+httpx
 openai
 pydantic
 pytest
 python-dotenv
+python-multipart
+twilio
 uvicorn[standard]
 websockets
