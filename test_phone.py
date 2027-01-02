@@ -71,7 +71,7 @@ def test_call_and_sms_requests(public, monkeypatch):
     fake = FakeTwilio()
     monkeypatch.setattr(phone, "client", lambda: fake)
     phone.place_call("+919876543210", "ramesh", "hi")
-    assert fake.sent["url"] == "https://demo.example/twiml?patient=ramesh&lang=hi"
+    assert fake.sent["url"] == "https://demo.example/twiml?patient=ramesh&lang=hi&kind=first"
     assert phone.send_sms("+919876543210", "hello") == "queued (XX1)"
     assert fake.sent["to"] == "+919876543210" and fake.sent["from_"] == "+15005550006"
 

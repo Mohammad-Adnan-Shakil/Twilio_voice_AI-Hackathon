@@ -162,6 +162,14 @@ LINES = {
         "en": "It is booked: {slot}, at {hospital}. You will get an SMS with the address and what to bring. Thank you, and take care.",
         "hi": "समय पक्का हो गया: {slot}, {hospital} में। आपको एसएमएस में पता और साथ लाने की चीज़ें मिल जाएँगी। धन्यवाद, अपना ध्यान रखिए।",
     },
+    "slot_taken": {
+        "en": "Sorry, that time was just taken by someone else.",
+        "hi": "माफ़ कीजिए, वह समय अभी किसी और ने ले लिया।",
+    },
+    "booking_failed": {
+        "en": "Sorry, I could not save the booking just now. A health worker will call you to fix the time. Thank you.",
+        "hi": "माफ़ कीजिए, अभी समय पक्का नहीं हो पाया। एक स्वास्थ्य कार्यकर्ता आपको फ़ोन करके समय तय करेंगे। धन्यवाद।",
+    },
     "no_slots": {
         "en": "I have no other times right now. A health worker will call you to find a day that works. Thank you.",
         "hi": "अभी मेरे पास और समय नहीं है। एक स्वास्थ्य कार्यकर्ता आपको फ़ोन करके सही दिन तय करेंगे। धन्यवाद।",

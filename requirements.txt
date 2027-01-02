@@ -2,6 +2,7 @@ fastapi
 google-genai
 httpx
 openai
+psycopg[binary,pool]
 pydantic
 pytest
 python-dotenv

@@ -7,7 +7,7 @@ import json
 import time
 from datetime import datetime
 
-from data import PATIENTS
+from data import IST, PATIENTS, make_slots
 from engine import Call, Understanding
 
 LOCALE = {"en": "en-IN", "hi": "hi-IN"}
@@ -16,15 +16,21 @@ LLM_TIMEOUT_S = 4          # per try: on a phone, a late answer is a wrong answe
 SILENCE_S = 8              # quiet this long after the agent stops talking counts as a miss
 CHARS_PER_S = 13           # rough speaking speed, used only if speaking events never arrive
 EARLY_HANG_UP_S = 10
+DB_TIMEOUT_S = 5
+CALL_TYPES = ("first", "recall", "noshow")
 
 
 class Session:
-    def __init__(self, send, understand, on_finish, send_sms=None,
+    def __init__(self, send, understand, on_finish, send_sms=None, reserve=None, full_slots=None,
                  silence_s=SILENCE_S, chars_per_s=CHARS_PER_S):
         self.send = send                # async function(dict)
         self.understand = understand    # blocking function(call, heard, text) -> (Understanding, ms)
         self.on_finish = on_finish      # function(record)
         self.send_sms = send_sms        # blocking function(number, text) -> status
+        self.reserve = reserve          # blocking function(call_sid, patient, slot) -> bool
+        self.full_slots = full_slots    # blocking function() -> set of start times
+        self.slots_task = None
+        self.reserving = False
         self.number = None
         self.sms_task = None
         self.sms_status = None
@@ -71,20 +77,36 @@ class Session:
         given = m.get("customParameters") or {}
         patient, lang = given.get("patient"), given.get("lang", "en")
         self.call_sid = m.get("callSid") or m.get("sessionId") or "unknown"
-        if patient not in PATIENTS or lang not in LOCALE:
+        kind = given.get("kind") or PATIENTS.get(patient, {}).get("call_type")
+        if patient not in PATIENTS or lang not in LOCALE or kind not in CALL_TYPES:
             print(f"[rejected] patient={patient!r} lang={lang!r}")
             await self.send({"type": "end"})
             return
         number = m.get("to") if m.get("direction", "").startswith("outbound") else m.get("from")
+        self.channel = ("fake" if self.call_sid.startswith("CAfake") else
+                        "browser" if (m.get("from") or "").startswith("client:") else "phone")
         self.number = number if (number or "").startswith("+") else None    # None for browser calls
         self.patient = patient
         self.started = time.monotonic()
-        self.started_at = datetime.now().isoformat(timespec="seconds")
-        self.call = Call(PATIENTS[patient], lang)
+        self.started_at = datetime.now(IST).isoformat(timespec="seconds")
+        self.call_type = kind
+        self.call = Call({**PATIENTS[patient], "call_type": kind}, lang)
         self.voice_lang = lang          # the TwiML already started the call in this language
         reply = self.call.start()
         self.turns.append({"agent": reply.text, "lines": reply.line_ids})
         await self.speak(reply)
+        if self.full_slots:
+            self.slots_task = asyncio.create_task(self.load_slots())
+
+    async def load_slots(self):
+        """Runs during the opening, so the patient never waits for the database."""
+        try:
+            full = await asyncio.to_thread(self.full_slots)
+        except Exception as e:
+            print(f"[slots not loaded] {type(e).__name__}: {e}"[:200])
+            return
+        if self.call.state in ("OPENING", "IDENTITY", "CONSENT"):
+            self.call.pairs = make_slots(self.call.today, full)
 
     async def on_prompt(self, text):
         self.patient_talking = False
@@ -132,7 +154,10 @@ class Session:
         if self.closed:
             return
         self.closed = True
-        for name in ("silence_timer", "speak_timer", "task"):
+        if self.reserving:
+            busy = [t for t in (self.task, self.silence_timer) if t]
+            await asyncio.wait(busy, timeout=2 * DB_TIMEOUT_S)
+        for name in ("silence_timer", "speak_timer", "task", "slots_task"):
             self.cancel(name)
         if self.call is None:
             return
@@ -142,8 +167,9 @@ class Session:
             await asyncio.wait([self.sms_task], timeout=10)
         seconds = round(ended - self.started, 1)
         status = self.call.outcome["status"]
-        self.on_finish({
-            "call_sid": self.call_sid, "patient": self.patient, "language": self.call.lang,
+        await asyncio.to_thread(self.on_finish, {
+            "call_sid": self.call_sid, "patient": self.patient, "call_type": self.call_type,
+            "channel": self.channel, "language": self.call.lang,
             "started_at": self.started_at, "seconds": seconds,
             "early_hang_up": status == "hung_up" and seconds < EARLY_HANG_UP_S,
             "interruptions": self.interruptions, "outcome": self.call.outcome,
@@ -173,13 +199,33 @@ class Session:
         if self.ending or self.closed:
             return
         reply = self.call.handle(u)
+        if self.call.outcome["status"] == "booked" and self.reserve:
+            reply = await self.confirm_booking(reply)
         entry.update(understood={k: v for k, v in vars(u).items() if v}, stage=self.call.state,
                      agent=reply.text, lines=reply.line_ids)
         self.turns.append(entry)
-        await self.speak(reply)
-        entry["server_ms"] = round((time.monotonic() - received) * 1000)
         if self.call.sms() and self.sms_task is None:
             self.sms_task = asyncio.create_task(self.text_patient(self.call.sms()))
+        if self.closed:                 # hung up while the booking was being saved
+            return
+        await self.speak(reply)
+        entry["server_ms"] = round((time.monotonic() - received) * 1000)
+
+    async def confirm_booking(self, reply):
+        """Saves the booking first, then says it. Returns the line that is actually true."""
+        self.ending = self.reserving = True     # ignore speech until this is settled
+        try:
+            saved = await asyncio.wait_for(asyncio.to_thread(
+                self.reserve, self.call_sid, self.patient, self.call.slot), DB_TIMEOUT_S)
+            if saved:
+                return reply
+            full = await asyncio.wait_for(asyncio.to_thread(self.full_slots), DB_TIMEOUT_S)
+            return self.call.slot_lost(full)
+        except Exception as e:
+            print(f"[booking not saved] {type(e).__name__}: {e}"[:200])
+            return self.call.booking_not_saved()
+        finally:
+            self.reserving = False
 
     async def text_patient(self, text):
         if not (self.send_sms and self.number):

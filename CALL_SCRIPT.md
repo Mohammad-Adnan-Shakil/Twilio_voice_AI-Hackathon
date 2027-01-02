@@ -182,6 +182,16 @@ Generated from `script.py` by `python script.py`. Edit that file, not this one.
 - EN: It is booked: {slot}, at {hospital}. You will get an SMS with the address and what to bring. Thank you, and take care.
 - HI: समय पक्का हो गया: {slot}, {hospital} में। आपको एसएमएस में पता और साथ लाने की चीज़ें मिल जाएँगी। धन्यवाद, अपना ध्यान रखिए।
 
+**slot_taken**
+
+- EN: Sorry, that time was just taken by someone else.
+- HI: माफ़ कीजिए, वह समय अभी किसी और ने ले लिया।
+
+**booking_failed**
+
+- EN: Sorry, I could not save the booking just now. A health worker will call you to fix the time. Thank you.
+- HI: माफ़ कीजिए, अभी समय पक्का नहीं हो पाया। एक स्वास्थ्य कार्यकर्ता आपको फ़ोन करके समय तय करेंगे। धन्यवाद।
+
 **no_slots**
 
 - EN: I have no other times right now. A health worker will call you to find a day that works. Thank you.

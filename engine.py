@@ -3,11 +3,11 @@
 No network, no LLM, no Twilio, so every path can be tested offline.
 """
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from difflib import SequenceMatcher
 from typing import Optional
 
-from data import HOSPITAL, make_slots, say_date, say_slot
+from data import HOSPITAL, make_slots, say_date, say_slot, today_in_india
 from script import LINES
 
 OPENING, IDENTITY, CONSENT, REASON = "OPENING", "IDENTITY", "CONSENT", "REASON"
@@ -60,7 +60,7 @@ class Call:
     def __init__(self, patient, lang="en", today=None):
         self.p = patient
         self.lang = lang
-        self.today = today or date.today()
+        self.today = today or today_in_india()
         self.pairs = make_slots(self.today)
         self.pair = 0
         self.slot = None
@@ -290,6 +290,18 @@ class Call:
     def choose(self, n, answers):
         self.slot, self.state, self.misses = self.pairs[self.pair][n - 1], CONFIRM, 0
         return self.say(*answers, "q_confirm")
+
+    # ---------- the database has the last word on a booking ----------
+    def slot_lost(self, full):
+        """Someone else took the last place while the patient was deciding."""
+        self.pairs, self.pair, self.slot, self.state = make_slots(self.today, full), 0, None, SLOT
+        self.outcome.update(status=None, next_action=None, slot=None)
+        return self.say("slot_taken", "offer", "q_slot")
+
+    def booking_not_saved(self):
+        """Never tell a patient they are booked unless it is stored."""
+        self.outcome["slot"] = None
+        return self.escalate("booking_not_saved", "booking_failed")
 
     def refuse(self):
         if self.p["call_type"] == "first":

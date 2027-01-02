@@ -2,6 +2,7 @@
 
   python phone.py --check                                   are the .env settings complete?
   python phone.py --to +91XXXXXXXXXX --lang hi              call that number as Ramesh's agent
+  python phone.py --to +91XXXXXXXXXX --followup 3           make follow-up call 3 (see: python db.py --followups)
 """
 import argparse
 import os
@@ -55,8 +56,8 @@ def send_sms(number, text):
     return f"{message.status} ({message.sid})"
 
 
-def place_call(number, patient, lang):
-    url = f"https://{public_host('')}/twiml?{urlencode({'patient': patient, 'lang': lang})}"
+def place_call(number, patient, lang, kind="first"):
+    url = f"https://{public_host('')}/twiml?{urlencode({'patient': patient, 'lang': lang, 'kind': kind})}"
     call = client().calls.create(to=number, from_=setting("TWILIO_PHONE_NUMBER"), url=url, method="POST")
     return call.sid
 
@@ -68,6 +69,7 @@ def main():
     ap.add_argument("--to")
     ap.add_argument("--patient", choices=PATIENTS, default="ramesh")
     ap.add_argument("--lang", choices=["en", "hi"], default="en")
+    ap.add_argument("--followup", type=int)
     args = ap.parse_args()
     for name in SETTINGS:
         print(f"{name}: {'set' if setting(name) else 'MISSING'}")
@@ -77,8 +79,16 @@ def main():
         print("Fill in the missing settings in .env first.")
     elif not args.to or not E164.fullmatch(args.to):
         print("Give a full number with country code and no spaces, like --to +919876543210")
+    elif args.followup:
+        import db
+        f = db.get_followup(args.followup)
+        if not f or f["status"] != "due" or f["kind"] == "human":
+            print("No such follow-up, already done, or one for a health worker.")
+            return
+        print("Calling:", place_call(args.to, f["patient"], f["language"], f["kind"]))
+        db.finish_followup(args.followup)
     else:
-        print("Calling:", place_call(args.to, args.patient, args.lang))
+        print("Calling:", place_call(args.to, args.patient, args.lang, PATIENTS[args.patient]["call_type"]))
 
 
 if __name__ == "__main__":

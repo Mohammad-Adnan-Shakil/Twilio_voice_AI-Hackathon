@@ -1,5 +1,7 @@
 """Simulated patients, hospital and slots. Nothing here is a real person or place of care."""
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 HOSPITAL = {
     "name": {"en": "the DRISHTI Referral Eye Centre", "hi": "दृष्टि रेफ़रल आई सेंटर"},
@@ -55,20 +57,23 @@ def say_slot(dt, lang):
     return f"{dt:%A}, {say_date(dt, lang)}, at {t} in the {part}"
 
 
-def make_slots(today=None):
-    """Three pairs: within about a week, the week after, and about a month out (harvest, work)."""
-    today = today or date.today()
+def today_in_india():
+    """The server may run on US time, but the patients do not."""
+    return datetime.now(IST).date()
 
-    def weekday(days_ahead):
+
+def make_slots(today=None, full=()):
+    """Three pairs: within about a week, the week after, and about a month out (harvest, work).
+
+    `full` holds start times that cannot take more patients; the next free weekday is used instead.
+    """
+    today = today or today_in_india()
+    picked = []
+    for days_ahead, hour, minute in ((4, 10, 30), (7, 14, 0), (11, 9, 30), (14, 14, 30), (28, 10, 30), (31, 14, 0)):
         d = today + timedelta(days=days_ahead)
-        while d.weekday() >= 5:
-            d += timedelta(days=1)
-        return d
-
-    def at(days_ahead, h, m):
-        d = weekday(days_ahead)
-        return datetime(d.year, d.month, d.day, h, m)
-
-    return [(at(4, 10, 30), at(7, 14, 0)),
-            (at(11, 9, 30), at(14, 14, 30)),
-            (at(28, 10, 30), at(31, 14, 0))]
+        start = datetime(d.year, d.month, d.day, hour, minute)
+        while start.weekday() >= 5 or start in full or start in picked:
+            start += timedelta(days=1)
+        picked.append(start)
+    picked.sort()
+    return [tuple(picked[0:2]), tuple(picked[2:4]), tuple(picked[4:6])]
